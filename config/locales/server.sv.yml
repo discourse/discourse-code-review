@@ -34,3 +34,5 @@ sv:
       Denna kategori skapades för att innehålla kodgranskningar för %{repo_name}. Ämnen skapas för varje åtagande eller dragförfrågning.
     bad_github_permissions_error: "Det uppstod ett problem vid hämtning av webhook-data från GitHub. Kontrollera att din token som konfigurerats i webbplatsinställningen code_review_github_token har 'repo'-omfånget aktiverat. Se mer information på https://docs.github.com/en/developers/apps/building-oauth-apps/scopes-for-oauth-apps."
     bad_github_credentials_error: "Det uppstod ett problem med dina GitHub-autentiseringsuppgifter. Kontrollera din webbplatsinställning för code_review_github_token och försök igen."
+  approval_list:
+    user_not_found: "Kunde inte hitta en användare med användarnamnet %{username}"

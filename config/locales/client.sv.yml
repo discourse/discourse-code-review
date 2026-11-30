@@ -5,6 +5,11 @@
 # https://translate.discourse.org/
 
 sv:
+  admin_js:
+    admin:
+      site_settings:
+        categories:
+          discourse_code_review: "Discourse-kodgranskning"
   js:
     action_codes:
       approved: "Godkända"
@@ -17,6 +22,9 @@ sv:
       code_review:
         commit_approved:
           single: '"%{topicTitle}" har godkänts'
+          multiple:
+            one: "%{count} incheckning godkändes"
+            other: "%{count} incheckningar godkändes"
           title: "åtagande godkänt"
     code_review:
       title: "Kodgranskning"
@@ -34,8 +42,10 @@ sv:
         label: "Hoppa över"
       approval_given: "Godkännande givet"
       approval_given_empty_state_title: "Du har inte godkända åtaganden än"
+      approval_given_empty_state_title_others: "%{username} har inga godkända incheckningar ännu"
       approval_pending: "Väntar på godkännande"
       approval_pending_empty_state_title: "Du har inga åtaganden som väntar på godkännande"
+      approval_pending_empty_state_title_others: "%{username} har inga incheckningar som väntar på godkännande ännu"
       github_webhooks: "Github Webhooks"
       no_organizations_configured: "Du måste konfigurera minst en organisation med webbplatsinställningar för <code>kodgransknings-github-organisationerna</code> innan webhooks kan konfigureras."
       webhooks_load_error: "Det uppstod ett fel vid inläsning av webhook-data och webhooks kan inte konfigureras förrän detta har lösts."
