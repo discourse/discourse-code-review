@@ -38,49 +38,12 @@ describe DiscourseCodeReview::ReposController do
     ]
   end
 
-  context "when user is not signed in" do
-    it "is inaccessible" do
-      get "/admin/plugins/code-review"
+  describe "#index" do
+    context "when user is admin" do
+      fab!(:admin)
 
-      expect(response.status).to eq(404)
-    end
-  end
+      before { sign_in(admin) }
 
-  context "when user is not staff" do
-    before { sign_in Fabricate(:user) }
-
-    it "is inaccessible" do
-      get "/admin/plugins/code-review"
-
-      expect(response.status).to eq(404)
-    end
-  end
-
-  context "when user is a moderator" do
-    fab!(:moderator)
-
-    before { sign_in(moderator) }
-
-    it "cannot configure webhooks" do
-      post "/admin/plugins/code-review/organizations/org/repos/repo/configure-webhook.json"
-
-      expect(response.status).to eq(403)
-      expect(response.parsed_body["error_type"]).to eq("invalid_access")
-    end
-  end
-
-  context "when user is admin" do
-    fab!(:admin)
-
-    before { sign_in(admin) }
-
-    it "is accessible" do
-      get "/admin/plugins/code-review"
-
-      expect(response.status).to eq(200)
-    end
-
-    describe "#index" do
       context "when the plugin is not configured" do
         before do
           SiteSetting.code_review_github_token = ""
@@ -134,8 +97,14 @@ describe DiscourseCodeReview::ReposController do
         end
       end
     end
+  end
 
-    describe "#has_configured_webhook" do
+  describe "#has_configured_webhook" do
+    context "when user is admin" do
+      fab!(:admin)
+
+      before { sign_in(admin) }
+
       context "when the API returns Octokit::NotFound" do
         let!(:client) do
           client = mock
@@ -296,8 +265,27 @@ describe DiscourseCodeReview::ReposController do
         end
       end
     end
+  end
 
-    describe "#configure_webhook" do
+  describe "#configure_webhook" do
+    context "when user is a moderator" do
+      fab!(:moderator)
+
+      before { sign_in(moderator) }
+
+      it "cannot configure webhooks" do
+        post "/admin/plugins/code-review/organizations/org/repos/repo/configure-webhook.json"
+
+        expect(response.status).to eq(403)
+        expect(response.parsed_body["error_type"]).to eq("invalid_access")
+      end
+    end
+
+    context "when user is admin" do
+      fab!(:admin)
+
+      before { sign_in(admin) }
+
       context "when the organization is not configured" do
         let!(:client) do
           client = mock

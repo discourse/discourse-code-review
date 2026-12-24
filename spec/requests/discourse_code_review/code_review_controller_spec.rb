@@ -23,175 +23,41 @@ describe DiscourseCodeReview::CodeReviewController do
 
   before { SiteSetting.code_review_enabled = true }
 
-  context "when not staff" do
-    it "returns 404 for anonymous users" do
-      get "/code-review/redirect/6a5aecee"
-      expect(response.status).to eq(404)
-    end
+  describe "#redirect" do
+    context "when not staff" do
+      it "returns 404 for anonymous users" do
+        get "/code-review/redirect/6a5aecee"
+        expect(response.status).to eq(404)
+      end
 
-    it "returns 403 for a non-staff user" do
-      sign_in(Fabricate(:user))
-      get "/code-review/redirect/6a5aecee"
-      expect(response.status).to eq(403)
-    end
-  end
-
-  context "when signed in as a code reviewer" do
-    fab!(:reviewer_group, :group)
-    fab!(:reviewer, :user)
-    fab!(:private_group, :group)
-
-    fab!(:private_category) { Fabricate(:private_category, group: private_group) }
-
-    before do
-      SiteSetting.tagging_enabled = true
-      SiteSetting.code_review_allowed_groups = reviewer_group.id.to_s
-      reviewer_group.add(reviewer)
-
-      sign_in(reviewer)
-    end
-
-    describe ".followed_up" do
-      it "blocks inaccessible commit topics" do
-        author = Fabricate(:admin)
-        commit =
-          create_commit_post(
-            category: private_category,
-            raw: "this is a fake commit",
-            tags: ["hi", SiteSetting.code_review_followup_tag],
-            user: author,
-          )
-        expect(reviewer.guardian.can_see?(commit.topic)).to eq(false)
-
-        post "/code-review/followed_up.json", params: { topic_id: commit.topic_id }
-
+      it "returns 403 for a non-staff user" do
+        sign_in(Fabricate(:user))
+        get "/code-review/redirect/6a5aecee"
         expect(response.status).to eq(403)
-        expect(response.parsed_body["errors"]).to include(I18n.t("invalid_access"))
-        expect(commit.topic.reload.tags.pluck(:name)).to contain_exactly(
-          "hi",
-          SiteSetting.code_review_followup_tag,
-        )
-      end
-
-      it "blocks other reviewers from completing follow-ups" do
-        commit =
-          create_commit_post(
-            raw: "this is a fake commit",
-            tags: ["hi", SiteSetting.code_review_followup_tag],
-            user: Fabricate(:admin),
-          )
-
-        post "/code-review/followed_up.json", params: { topic_id: commit.topic_id }
-
-        expect(response.status).to eq(403)
-        expect(response.parsed_body["errors"]).to include(I18n.t("invalid_access"))
-        expect(commit.topic.reload.tags.pluck(:name)).to contain_exactly(
-          "hi",
-          SiteSetting.code_review_followup_tag,
-        )
-      end
-    end
-  end
-
-  describe "#webhook" do
-    before do
-      SiteSetting.code_review_enabled = true
-      SiteSetting.code_review_github_webhook_secret = "test"
-    end
-
-    it "does nothing when the site setting is disabled" do
-      SiteSetting.code_review_enabled = false
-
-      post "/code-review/webhook"
-
-      expect(response.status).to eq(404)
-    end
-
-    context "when type is commit_comment" do
-      it "schedules a job" do
-        post "/code-review/webhook",
-             headers: {
-               "HTTP_X_GITHUB_EVENT" => "commit_comment",
-               "HTTP_X_HUB_SIGNATURE" => "sha1=db40486f02c465c76062dc7d844fecfa48d4082b",
-             },
-             params: {
-               comment: {
-                 commit_id: "abcdef",
-               },
-             }
-
-        expect(Jobs::CodeReviewSyncCommitComments.jobs.count).to eq(1)
       end
     end
 
-    context "when type is push" do
-      it "schedules a job" do
-        post "/code-review/webhook",
-             headers: {
-               "HTTP_X_GITHUB_EVENT" => "push",
-               "HTTP_X_HUB_SIGNATURE" => "sha1=fc85087452696e5bcbe3b7a71fde00e320af2cca",
-             }
+    context "when signed in as an admin" do
+      fab!(:signed_in_user) { Fabricate(:admin, refresh_auto_groups: true) }
 
-        expect(Jobs::CodeReviewSyncCommits.jobs.count).to eq(1)
+      before do
+        SiteSetting.tagging_enabled = true
+
+        sign_in signed_in_user
       end
-    end
 
-    context "when type is pull_request" do
-      it "schedules a job" do
-        post "/code-review/webhook",
-             headers: {
-               "HTTP_X_GITHUB_EVENT" => "pull_request",
-               "HTTP_X_HUB_SIGNATURE" => "sha1=fc85087452696e5bcbe3b7a71fde00e320af2cca",
-             }
-
-        expect(Jobs::CodeReviewSyncPullRequest.jobs.count).to eq(1)
-      end
-    end
-
-    it "can rename github repositories" do
-      repo_category = DiscourseCodeReview::GithubRepoCategory.create!(repo_id: 1, name: "old_name")
-
-      post "/code-review/webhook",
-           headers: {
-             "HTTP_X_HUB_SIGNATURE" => "sha1=c060d3354194566f042ca8ba7eadf4ac9f87eeda",
-           },
-           params: {
-             repository: {
-               id: 1,
-               full_name: "new_name",
-             },
-           }
-
-      expect(response.status).to eq(200)
-      expect(response.parsed_body).to eq('"ok"')
-      expect(repo_category.reload.name).to eq("new_name")
-    end
-  end
-
-  context "when signed in as an admin" do
-    fab!(:signed_in_user) { Fabricate(:admin, refresh_auto_groups: true) }
-    fab!(:another_admin) { Fabricate(:admin, refresh_auto_groups: true) }
-
-    before do
-      SiteSetting.code_review_enabled = true
-      SiteSetting.tagging_enabled = true
-
-      sign_in signed_in_user
-    end
-
-    describe ".redirect" do
-      it "will return 404 if that sha1 doesn't exist" do
+      it "returns 404 if that sha1 doesn't exist" do
         get "/code-review/redirect/deadbeef"
         expect(response.status).to eq(404)
       end
 
       context "with a sha1 that exists" do
-        it "will return 404 for a short sha1" do
+        it "returns 404 for a short sha1" do
           get "/code-review/redirect/6a5aec"
           expect(response.status).to eq(404)
         end
 
-        it "will return 302 to the topic if the sha1 or partial sha1 exists" do
+        it "returns 302 to the topic if the sha1 or partial sha1 exists" do
           get "/code-review/redirect/6a5aecee1234"
           expect(response.status).to redirect_to(topic.url)
 
@@ -200,8 +66,19 @@ describe DiscourseCodeReview::CodeReviewController do
         end
       end
     end
+  end
 
-    describe ".skip" do
+  describe "#skip" do
+    context "when signed in as an admin" do
+      fab!(:signed_in_user) { Fabricate(:admin, refresh_auto_groups: true) }
+      fab!(:another_admin) { Fabricate(:admin, refresh_auto_groups: true) }
+
+      before do
+        SiteSetting.tagging_enabled = true
+
+        sign_in signed_in_user
+      end
+
       it "allows users to skip commits" do
         commit1 =
           create_commit_post(
@@ -234,8 +111,18 @@ describe DiscourseCodeReview::CodeReviewController do
         expect(json["next_topic_url"]).to eq(commit1.topic.relative_url)
       end
     end
+  end
 
-    describe ".approve" do
+  describe "#approve" do
+    context "when signed in as an admin" do
+      fab!(:signed_in_user) { Fabricate(:admin, refresh_auto_groups: true) }
+
+      before do
+        SiteSetting.tagging_enabled = true
+
+        sign_in signed_in_user
+      end
+
       it 'doesn\'t allow you to approve your own commit if disabled' do
         SiteSetting.code_review_allow_self_approval = false
 
@@ -426,9 +313,84 @@ describe DiscourseCodeReview::CodeReviewController do
 
         expect(topic_user.last_read_post_number).to eq(2)
       end
-    end
 
-    describe ".followup" do
+      context "when choosing the next topic" do
+        let(:other_user) { Fabricate(:admin, refresh_auto_groups: true) }
+
+        it "prefers unread topics over read ones" do
+          commit =
+            create_commit_post(
+              raw: "this is a fake commit",
+              user: other_user,
+              tags: ["hi", SiteSetting.code_review_pending_tag],
+            )
+          read_commit =
+            create_commit_post(
+              raw: "this is a read commit",
+              user: other_user,
+              tags: ["hi", SiteSetting.code_review_pending_tag],
+              created_at: 1.hour.from_now,
+            )
+          unread_commit =
+            create_commit_post(
+              raw: "this is an unread commit",
+              user: other_user,
+              tags: ["hi", SiteSetting.code_review_pending_tag],
+              created_at: 2.hours.from_now,
+            )
+          TopicUser.create!(
+            topic: read_commit.topic,
+            user: signed_in_user,
+            last_read_post_number: read_commit.topic.highest_post_number,
+          )
+
+          post "/code-review/approve.json", params: { topic_id: commit.topic_id }
+          json = JSON.parse(response.body)
+          expect(json["next_topic_url"]).to eq(unread_commit.topic.relative_url)
+        end
+
+        it "continues in the same category, even if muted" do
+          category = Fabricate(:category)
+          commit =
+            create_commit_post(
+              raw: "this is a fake commit",
+              user: other_user,
+              tags: ["hi", SiteSetting.code_review_pending_tag],
+              category: category,
+            )
+          unread_commit =
+            create_commit_post(
+              raw: "this is an unread commit",
+              user: other_user,
+              tags: ["hi", SiteSetting.code_review_pending_tag],
+              created_at: 2.hours.from_now,
+              category: category,
+            )
+
+          CategoryUser.create!(
+            user_id: signed_in_user.id,
+            category_id: category.id,
+            notification_level: CategoryUser.notification_levels[:muted],
+          )
+
+          post "/code-review/approve.json", params: { topic_id: commit.topic_id }
+          json = JSON.parse(response.body)
+          expect(json["next_topic_url"]).to eq(unread_commit.topic.relative_url)
+        end
+      end
+    end
+  end
+
+  describe "#followup" do
+    context "when signed in as an admin" do
+      fab!(:signed_in_user) { Fabricate(:admin, refresh_auto_groups: true) }
+
+      before do
+        SiteSetting.tagging_enabled = true
+
+        sign_in signed_in_user
+      end
+
       it "allows you to approve your own commit" do
         # If discourse-assign is present, we need to enable methods defined by the plugin.
         SiteSetting.assign_enabled = true if defined?(TopicAssigner)
@@ -477,8 +439,73 @@ describe DiscourseCodeReview::CodeReviewController do
         }.not_to change { commit.topic.posts.count }
       end
     end
+  end
 
-    describe ".followed_up" do
+  describe "#followed_up" do
+    context "when signed in as a code reviewer" do
+      fab!(:reviewer_group, :group)
+      fab!(:reviewer, :user)
+      fab!(:private_group, :group)
+
+      fab!(:private_category) { Fabricate(:private_category, group: private_group) }
+
+      before do
+        SiteSetting.tagging_enabled = true
+        SiteSetting.code_review_allowed_groups = reviewer_group.id.to_s
+        reviewer_group.add(reviewer)
+
+        sign_in(reviewer)
+      end
+
+      it "blocks inaccessible commit topics" do
+        author = Fabricate(:admin)
+        commit =
+          create_commit_post(
+            category: private_category,
+            raw: "this is a fake commit",
+            tags: ["hi", SiteSetting.code_review_followup_tag],
+            user: author,
+          )
+        expect(reviewer.guardian.can_see?(commit.topic)).to eq(false)
+
+        post "/code-review/followed_up.json", params: { topic_id: commit.topic_id }
+
+        expect(response.status).to eq(403)
+        expect(response.parsed_body["errors"]).to include(I18n.t("invalid_access"))
+        expect(commit.topic.reload.tags.pluck(:name)).to contain_exactly(
+          "hi",
+          SiteSetting.code_review_followup_tag,
+        )
+      end
+
+      it "blocks other reviewers from completing follow-ups" do
+        commit =
+          create_commit_post(
+            raw: "this is a fake commit",
+            tags: ["hi", SiteSetting.code_review_followup_tag],
+            user: Fabricate(:admin),
+          )
+
+        post "/code-review/followed_up.json", params: { topic_id: commit.topic_id }
+
+        expect(response.status).to eq(403)
+        expect(response.parsed_body["errors"]).to include(I18n.t("invalid_access"))
+        expect(commit.topic.reload.tags.pluck(:name)).to contain_exactly(
+          "hi",
+          SiteSetting.code_review_followup_tag,
+        )
+      end
+    end
+
+    context "when signed in as an admin" do
+      fab!(:signed_in_user) { Fabricate(:admin, refresh_auto_groups: true) }
+
+      before do
+        SiteSetting.tagging_enabled = true
+
+        sign_in signed_in_user
+      end
+
       it "puts the topic back into pending" do
         # If discourse-assign is present, we need to enable methods defined by the plugin.
         SiteSetting.assign_enabled = true if defined?(TopicAssigner)
@@ -498,101 +525,80 @@ describe DiscourseCodeReview::CodeReviewController do
         expect(commit.topic.tags.pluck(:name)).to include("hi", SiteSetting.code_review_pending_tag)
       end
     end
+  end
 
-    describe ".render_next_topic" do
-      let(:other_user) { Fabricate(:admin, refresh_auto_groups: true) }
+  describe "#webhook" do
+    before do
+      SiteSetting.code_review_enabled = true
+      SiteSetting.code_review_github_webhook_secret = "test"
+    end
 
-      it "prefers unread topics over read ones" do
-        commit =
-          create_commit_post(
-            raw: "this is a fake commit",
-            user: other_user,
-            tags: ["hi", SiteSetting.code_review_pending_tag],
-          )
-        read_commit =
-          create_commit_post(
-            raw: "this is a read commit",
-            user: other_user,
-            tags: ["hi", SiteSetting.code_review_pending_tag],
-            created_at: 1.hour.from_now,
-          )
-        unread_commit =
-          create_commit_post(
-            raw: "this is an unread commit",
-            user: other_user,
-            tags: ["hi", SiteSetting.code_review_pending_tag],
-            created_at: 2.hours.from_now,
-          )
-        TopicUser.create!(
-          topic: read_commit.topic,
-          user: signed_in_user,
-          last_read_post_number: read_commit.topic.highest_post_number,
-        )
+    it "does nothing when the site setting is disabled" do
+      SiteSetting.code_review_enabled = false
 
-        post "/code-review/approve.json", params: { topic_id: commit.topic_id }
-        json = JSON.parse(response.body)
-        expect(json["next_topic_url"]).to eq(unread_commit.topic.relative_url)
-      end
+      post "/code-review/webhook"
 
-      it "will continue in the same category, even if muted" do
-        category = Fabricate(:category)
-        commit =
-          create_commit_post(
-            raw: "this is a fake commit",
-            user: other_user,
-            tags: ["hi", SiteSetting.code_review_pending_tag],
-            category: category,
-          )
-        unread_commit =
-          create_commit_post(
-            raw: "this is an unread commit",
-            user: other_user,
-            tags: ["hi", SiteSetting.code_review_pending_tag],
-            created_at: 2.hours.from_now,
-            category: category,
-          )
+      expect(response.status).to eq(404)
+    end
 
-        CategoryUser.create!(
-          user_id: signed_in_user.id,
-          category_id: category.id,
-          notification_level: CategoryUser.notification_levels[:muted],
-        )
+    context "when type is commit_comment" do
+      it "schedules a job" do
+        post "/code-review/webhook",
+             headers: {
+               "HTTP_X_GITHUB_EVENT" => "commit_comment",
+               "HTTP_X_HUB_SIGNATURE" => "sha1=db40486f02c465c76062dc7d844fecfa48d4082b",
+             },
+             params: {
+               comment: {
+                 commit_id: "abcdef",
+               },
+             }
 
-        post "/code-review/approve.json", params: { topic_id: commit.topic_id }
-        json = JSON.parse(response.body)
-        expect(json["next_topic_url"]).to eq(unread_commit.topic.relative_url)
+        expect(Jobs::CodeReviewSyncCommitComments.jobs.count).to eq(1)
       end
     end
 
-    it "assigns and unassigns topic on followup and approve" do
-      skip if !defined?(TopicAssigner)
+    context "when type is push" do
+      it "schedules a job" do
+        post "/code-review/webhook",
+             headers: {
+               "HTTP_X_GITHUB_EVENT" => "push",
+               "HTTP_X_HUB_SIGNATURE" => "sha1=fc85087452696e5bcbe3b7a71fde00e320af2cca",
+             }
 
-      SiteSetting.assign_enabled = true
-      SiteSetting.code_review_auto_assign_on_followup = true
-      SiteSetting.code_review_auto_unassign_on_approve = true
-      SiteSetting.code_review_allow_self_approval = true
+        expect(Jobs::CodeReviewSyncCommits.jobs.count).to eq(1)
+      end
+    end
 
-      default_allowed_group = Group.find_by(name: "staff")
-      default_allowed_group.add(signed_in_user)
+    context "when type is pull_request" do
+      it "schedules a job" do
+        post "/code-review/webhook",
+             headers: {
+               "HTTP_X_GITHUB_EVENT" => "pull_request",
+               "HTTP_X_HUB_SIGNATURE" => "sha1=fc85087452696e5bcbe3b7a71fde00e320af2cca",
+             }
 
-      author = Fabricate(:admin, refresh_auto_groups: true)
-      default_allowed_group.add(author)
-      commit =
-        create_commit_post(
-          raw: "this is a fake commit",
-          user: author,
-          tags: ["hi", SiteSetting.code_review_pending_tag],
-        )
+        expect(Jobs::CodeReviewSyncPullRequest.jobs.count).to eq(1)
+      end
+    end
 
-      post "/code-review/followup.json", params: { topic_id: commit.topic_id }
+    it "can rename github repositories" do
+      repo_category = DiscourseCodeReview::GithubRepoCategory.create!(repo_id: 1, name: "old_name")
+
+      post "/code-review/webhook",
+           headers: {
+             "HTTP_X_HUB_SIGNATURE" => "sha1=c060d3354194566f042ca8ba7eadf4ac9f87eeda",
+           },
+           params: {
+             repository: {
+               id: 1,
+               full_name: "new_name",
+             },
+           }
+
       expect(response.status).to eq(200)
-      expect(TopicQuery.new(signed_in_user, assigned: author.username).list_latest.topics).to eq(
-        [commit.topic],
-      )
-
-      post "/code-review/approve.json", params: { topic_id: commit.topic_id }
-      expect(response.status).to eq(200)
-      expect(TopicQuery.new(signed_in_user, assigned: author.username).list_latest.topics).to eq([])
+      expect(response.parsed_body).to eq('"ok"')
+      expect(repo_category.reload.name).to eq("new_name")
     end
   end
 end

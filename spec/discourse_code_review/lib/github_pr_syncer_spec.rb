@@ -454,6 +454,7 @@ describe DiscourseCodeReview::GithubPRSyncer do
     let!(:pr_service) { mock }
     let!(:user_querier) { mock }
     let!(:syncer) { create_pr_syncer(pr_service, user_querier) }
+
     fab!(:topic) do
       Fabricate(:topic, category: category).tap do |topic|
         topic.custom_fields[DiscourseCodeReview::GithubPRSyncer::GITHUB_ISSUE_NUMBER] = "102"
