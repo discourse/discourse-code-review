@@ -78,19 +78,19 @@ describe DiscourseCodeReview do
 
       let!(:client) { MockClient.new }
 
-      it "should send the repo name from the category" do
+      it "sends the repo name from the category" do
         DiscourseCodeReview.sync_post_to_github(client, reply)
 
         expect(client.call[:repo]).to eq("some github repo")
       end
 
-      it "should send the sha from the topic" do
+      it "sends the sha from the topic" do
         DiscourseCodeReview.sync_post_to_github(client, reply)
 
         expect(client.call[:sha]).to eq("a commit sha")
       end
 
-      it "should send a comment that ends with the raw post" do
+      it "sends a comment that ends with the raw post" do
         DiscourseCodeReview.sync_post_to_github(client, reply)
 
         expect(client.call[:body]).to end_with(reply.raw)
@@ -105,13 +105,13 @@ describe DiscourseCodeReview do
           )
         end
 
-        it "should label the reply as also being in response to that file" do
+        it "labels the reply as also being in response to that file" do
           DiscourseCodeReview.sync_post_to_github(client, reply)
 
           expect(reply.custom_fields[DiscourseCodeReview::COMMENT_PATH]).to eq("path to comment")
         end
 
-        it "should not label the other post as also being in response to that file" do
+        it "does not label the other post as also being in response to that file" do
           DiscourseCodeReview.sync_post_to_github(client, another_post)
 
           expect(reply.custom_fields[DiscourseCodeReview::COMMENT_PATH]).to eq(nil)
@@ -126,7 +126,7 @@ describe DiscourseCodeReview do
             )
           end
 
-          it "should label the reply as also having that position" do
+          it "labels the reply as also having that position" do
             DiscourseCodeReview.sync_post_to_github(client, reply)
 
             expect(reply.custom_fields[DiscourseCodeReview::COMMENT_POSITION]).to eq(
@@ -134,7 +134,7 @@ describe DiscourseCodeReview do
             )
           end
 
-          it "should not label the other post as also having that position" do
+          it "does not label the other post as also having that position" do
             DiscourseCodeReview.sync_post_to_github(client, another_post)
 
             expect(reply.custom_fields[DiscourseCodeReview::COMMENT_POSITION]).to eq(nil)
@@ -150,7 +150,7 @@ describe DiscourseCodeReview do
           end
         end
 
-        it "should send a comment that includes the user's name" do
+        it "sends a comment that includes the user's name" do
           DiscourseCodeReview.sync_post_to_github(client, reply)
 
           expect(client.call[:body]).to include(user.name)
@@ -165,7 +165,7 @@ describe DiscourseCodeReview do
           end
         end
 
-        it "should send a comment that includes the username" do
+        it "sends a comment that includes the username" do
           DiscourseCodeReview.sync_post_to_github(client, reply)
 
           expect(client.call[:body]).to include(user.username)
