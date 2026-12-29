@@ -161,7 +161,7 @@ describe DiscourseCodeReview::GithubPRSyncer do
       end
     end
 
-    context "when the events contain an commit comment" do
+    context "when the events contain a commit comment" do
       fab!(:commit_topic, :topic)
 
       let!(:commit_thread_started_event) do

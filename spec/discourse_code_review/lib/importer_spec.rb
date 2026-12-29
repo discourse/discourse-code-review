@@ -30,7 +30,7 @@ module DiscourseCodeReview
       expect(category.parent_category_id).to eq(nil)
     end
 
-    it "sets parent category when code_review_default_parent_category is persent" do
+    it "sets parent category when code_review_default_parent_category is present" do
       SiteSetting.code_review_default_parent_category = parent_category.id
 
       category = Category.find_by(id: Importer.new(repo).category_id)

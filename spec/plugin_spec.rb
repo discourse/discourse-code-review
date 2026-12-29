@@ -117,7 +117,7 @@ describe DiscourseCodeReview do
           expect(reply.custom_fields[DiscourseCodeReview::COMMENT_PATH]).to eq(nil)
         end
 
-        context "when the post is in reponse to a particular position in the file" do
+        context "when the post is in response to a particular position in the file" do
           fab!(:comment_position_field) do
             PostCustomField.create!(
               post_id: post.id,
