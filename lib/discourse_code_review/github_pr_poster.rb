@@ -55,7 +55,7 @@ module DiscourseCodeReview
         )
       when :renamed_title
         body =
-          "The title of this pull request changed from \"#{event.previous_title}\" to \"#{event.new_title}"
+          "The title of this pull request changed from \"#{event.previous_title}\" to \"#{event.new_title}\""
 
         ensure_pr_post(body: body, post_type: :small_action, action_code: "renamed") do |post|
           topic = post.topic
